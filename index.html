@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Deal Readiness Calculator</title>
+<meta name="claude:search" content="An interactive calculator for angel syndicate leads that checks whether soft commitments will cover a target investment after expected investor drop-outs and SPV costs. You enter the target, commitments, funding rate, largest commitment, costs and cost overrun, and see a base-case surplus or shortfall, a largest-investor withdrawal stress test and a funding buffer. Clean two-column layout with sticky inputs, a bar chart and expandable calculations. Also known as an SPV funding or deal readiness calculator.">
+<style>
+  :root {
+    --bg: #F3F5F7;
+    --surface: #FFFFFF;
+    --ink: #1B2A41;
+    --muted: #5B6778;
+    --line: #D8DEE5;
+    --field: #F8FAFB;
+    --track: #E6EBF0;
+    --commit: #8A9BB3;
+    --funded: #3E5C86;
+    --net: #1B2A41;
+    --target: #C08A12;
+    --good: #1F7A63;
+    --good-bg: #E3F2EC;
+    --bad: #B3412E;
+    --bad-bg: #F8E6E2;
+    --even: #8A6A0E;
+    --even-bg: #F8F0DA;
+    --focus: #3E7BD6;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #10161F;
+      --surface: #18212D;
+      --ink: #E7ECF2;
+      --muted: #9AA7B8;
+      --line: #2C3847;
+      --field: #121A24;
+      --track: #243040;
+      --commit: #5C6E88;
+      --funded: #7F9FCB;
+      --net: #D5DFEC;
+      --target: #E2B23C;
+      --good: #5CC9A4;
+      --good-bg: #16342C;
+      --bad: #F08A76;
+      --bad-bg: #3A1E1A;
+      --even: #E2B23C;
+      --even-bg: #362C12;
+      --focus: #7FAEF0;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+      --bg: #10161F;
+      --surface: #18212D;
+      --ink: #E7ECF2;
+      --muted: #9AA7B8;
+      --line: #2C3847;
+      --field: #121A24;
+      --track: #243040;
+      --commit: #5C6E88;
+      --funded: #7F9FCB;
+      --net: #D5DFEC;
+      --target: #E2B23C;
+      --good: #5CC9A4;
+      --good-bg: #16342C;
+      --bad: #F08A76;
+      --bad-bg: #3A1E1A;
+      --even: #E2B23C;
+      --even-bg: #362C12;
+      --focus: #7FAEF0;
+      color-scheme: dark;
+  }
+  :root { box-sizing: border-box; padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+  html { scroll-padding-top: env(safe-area-inset-top, 0px); }
+  body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    font-size: 16px;
+    line-height: 1.5;
+    font-variant-numeric: tabular-nums;
+  }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 40px 20px 56px; }
+  header { max-width: 64ch; margin-bottom: 28px; }
+  h1 {
+    font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+    font-weight: 600;
+    font-size: clamp(1.9rem, 4vw, 2.6rem);
+    line-height: 1.1;
+    margin: 0 0 10px;
+    letter-spacing: -0.01em;
+  }
+  header p { margin: 0; color: var(--muted); }
+  h2 { font-size: 1.05rem; font-weight: 600; margin: 0 0 16px; }
+
+  .grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 20px; align-items: start; }
+  @media (max-width: 820px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+
+  .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 24px; }
+
+  .field { margin-bottom: 20px; }
+  .field:last-of-type { margin-bottom: 8px; }
+  .field label { display: block; font-weight: 600; font-size: 0.95rem; margin-bottom: 2px; }
+  .field .hint { display: block; color: var(--muted); font-size: 0.85rem; margin-bottom: 8px; }
+  .input-box {
+    display: flex; align-items: center;
+    background: var(--field); border: 1px solid var(--line); border-radius: 6px;
+    padding: 0 12px;
+  }
+  .input-box:focus-within { border-color: var(--focus); box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 25%, transparent); }
+  .input-box span { color: var(--muted); font-weight: 500; }
+  .input-box input {
+    flex: 1; min-width: 0; width: 100%; border: 0; background: transparent; color: var(--ink);
+    font: inherit; font-size: 1.05rem; padding: 10px 6px; outline: none;
+    font-variant-numeric: tabular-nums;
+  }
+  input[type="range"] { width: 100%; margin-top: 10px; accent-color: var(--funded); }
+  input[type="range"]:focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; }
+  .error { color: var(--bad); font-size: 0.85rem; margin-top: 6px; min-height: 0; }
+  .reset {
+    margin-top: 12px; font: inherit; font-size: 0.9rem; font-weight: 500;
+    background: transparent; color: var(--ink); border: 1px solid var(--line);
+    border-radius: 6px; padding: 8px 14px; cursor: pointer;
+  }
+  .reset:hover { background: var(--field); }
+  .reset:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+  /* Status verdict */
+  .verdict { border-radius: 8px; padding: 14px 18px; margin-bottom: 20px; }
+  .verdict.good { background: var(--good-bg); color: var(--good); }
+  .verdict.bad { background: var(--bad-bg); color: var(--bad); }
+  .verdict.even { background: var(--even-bg); color: var(--even); }
+  .verdict strong { display: block; font-size: 1.15rem; }
+  .verdict p { margin: 2px 0 0; color: var(--ink); font-size: 0.92rem; }
+
+  /* Capital bars */
+  .bars { position: relative; margin: 4px 0 26px; }
+  .bar-row { display: grid; grid-template-columns: 150px 1fr; gap: 12px; align-items: center; margin-bottom: 12px; }
+  .bar-row .name { font-size: 0.88rem; color: var(--muted); }
+  .bar-track { position: relative; height: 26px; background: var(--track); border-radius: 4px; }
+  .bar-fill { height: 100%; border-radius: 4px; transition: width 0.25s ease; }
+  .bar-fill.commit { background: var(--commit); }
+  .bar-fill.funded { background: var(--funded); }
+  .bar-fill.net { background: var(--net); }
+  .target-line {
+    position: absolute; top: -8px; bottom: -8px; width: 0;
+    border-left: 2px dashed var(--target); transition: left 0.25s ease; pointer-events: none;
+  }
+  .target-tag {
+    position: absolute; top: -26px; transform: translateX(-50%);
+    font-size: 0.78rem; font-weight: 600; color: var(--target); white-space: nowrap;
+  }
+  @media (max-width: 520px) {
+    .bar-row { grid-template-columns: 1fr; gap: 4px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .bar-fill, .target-line { transition: none; }
+  }
+
+  /* Key result: the one number each card is about */
+  .key-figure {
+    background: var(--field); border: 1px solid var(--line); border-radius: 8px;
+    padding: 16px 20px; margin-bottom: 12px; min-width: 0;
+  }
+  .key-label { display: block; font-size: 0.9rem; color: var(--muted); font-weight: 500; }
+  .key-amount, .buffer-amount {
+    display: block; font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+    font-weight: 600; font-size: clamp(1.9rem, 7vw, 2.6rem); line-height: 1.15; margin-top: 2px;
+    overflow-wrap: anywhere;
+  }
+  .buffer-amount.pos { color: var(--good); }
+  .buffer-amount.neg { color: var(--bad); }
+  .key-sub { display: block; font-size: 0.92rem; color: var(--ink); margin-top: 4px; }
+  .pos { color: var(--good); }
+  .neg { color: var(--bad); }
+
+  /* Expandable calculations */
+  .calc { border-top: 1px solid var(--line); margin-top: 4px; }
+  .calc summary {
+    display: flex; align-items: center; gap: 8px; cursor: pointer; list-style: none;
+    padding: 14px 0 2px; font-size: 0.92rem; font-weight: 600; color: var(--funded);
+    width: fit-content;
+  }
+  .calc summary::-webkit-details-marker { display: none; }
+  .calc summary::before {
+    content: ""; width: 7px; height: 7px; flex: none;
+    border-right: 2px solid currentColor; border-bottom: 2px solid currentColor;
+    transform: rotate(-45deg); transition: transform 0.15s ease;
+  }
+  .calc[open] summary::before { transform: rotate(45deg); }
+  .calc summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; border-radius: 3px; }
+  .calc .opened, .calc[open] .closed { display: none; }
+  .calc[open] .opened { display: inline; }
+  .calc .results { margin: 10px 0 0; }
+
+  .result { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 16px; padding: 12px 0; border-top: 1px solid var(--line); }
+  .result:first-child { border-top: 0; }
+  .result dt { font-weight: 600; font-size: 0.95rem; min-width: 0; }
+  .result dd { margin: 0; font-weight: 700; text-align: right; overflow-wrap: anywhere; }
+  .result .how { grid-column: 1 / -1; color: var(--muted); font-size: 0.86rem; min-width: 0; }
+  .result .how code {
+    display: block; width: fit-content; max-width: 100%; margin-top: 4px;
+    font-family: inherit; color: var(--ink); background: var(--field);
+    border: 1px solid var(--line); border-radius: 4px; padding: 2px 6px;
+    white-space: normal; overflow-wrap: anywhere;
+  }
+  .result .how code:empty { display: none; }
+
+  .cost-summary { margin-top: 8px; font-size: 0.88rem; color: var(--muted); overflow-wrap: anywhere; }
+  .cost-summary strong { color: var(--ink); font-weight: 600; }
+  .cost-summary .extra { color: var(--bad); font-weight: 600; }
+  .stack { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+  .card-note { margin: -10px 0 16px; color: var(--muted); font-size: 0.9rem; max-width: 62ch; }
+
+  /* Sticky inputs on desktop only */
+  @media (min-width: 821px) {
+    .inputs {
+      position: sticky; top: calc(20px + env(safe-area-inset-top, 0px));
+      max-height: calc(100vh - 40px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); overflow-y: auto; overscroll-behavior: contain;
+    }
+  }
+  @media (max-width: 520px) {
+    .wrap { padding: 28px 14px 40px; }
+    .panel { padding: 18px; }
+    .key-figure { padding: 14px 16px; }
+    .key-amount, .buffer-amount { font-size: clamp(1.35rem, 7.5vw, 1.9rem); }
+    .result { grid-template-columns: minmax(0, 1fr); }
+    .result dd { text-align: left; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .calc summary::before { transition: none; }
+  }
+
+  /* Understated call to action */
+  .cta {
+    margin-top: 28px; padding: 20px 24px;
+    border: 1px solid var(--line); border-radius: 10px;
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 28px;
+  }
+  .cta-text { min-width: 0; flex: 1 1 280px; }
+  .cta h2 { font-size: 1rem; margin: 0 0 2px; }
+  .cta-text p { margin: 0; color: var(--muted); font-size: 0.92rem; max-width: 60ch; }
+  .cta-action { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex: 0 1 auto; min-width: 0; }
+  .cta-link {
+    display: inline-block; font-size: 0.9rem; font-weight: 500; color: var(--ink); text-decoration: none;
+    border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; background: var(--surface);
+  }
+  .cta-link:hover { background: var(--field); }
+  .cta-link:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .cta-disclaimer { margin: 0; font-size: 0.78rem; color: var(--muted); text-align: right; }
+  .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  @media (max-width: 600px) {
+    .cta { padding: 18px; }
+    .cta-action { align-items: flex-start; }
+    .cta-disclaimer { text-align: left; }
+  }
+
+  footer { margin-top: 16px; color: var(--muted); font-size: 0.85rem; max-width: 70ch; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Deal Readiness Calculator</h1>
+    <p>Check whether your soft commitments are likely to turn into enough investable capital to close the round, after some investors drop out and the SPV takes its costs.</p>
+  </header>
+
+  <div class="grid">
+    <section class="panel inputs" aria-labelledby="inputs-title">
+      <h2 id="inputs-title">Deal inputs</h2>
+
+      <div class="field">
+        <label for="target">Target investment amount</label>
+        <span class="hint">The cheque the syndicate needs to write into the company.</span>
+        <div class="input-box"><span>£</span><input id="target" type="text" inputmode="decimal" autocomplete="off"></div>
+        <div class="error" id="target-err" role="alert"></div>
+      </div>
+
+      <div class="field">
+        <label for="commitments">Total soft commitments</label>
+        <span class="hint">Amounts investors have said they’ll put in, before any money moves.</span>
+        <div class="input-box"><span>£</span><input id="commitments" type="text" inputmode="decimal" autocomplete="off"></div>
+        <div class="error" id="commitments-err" role="alert"></div>
+      </div>
+
+      <div class="field">
+        <label for="largest">Largest investor commitment</label>
+        <span class="hint">The biggest single soft commitment. Used only in the withdrawal stress test.</span>
+        <div class="input-box"><span>£</span><input id="largest" type="text" inputmode="decimal" autocomplete="off"></div>
+        <div class="error" id="largest-err" role="alert"></div>
+      </div>
+
+      <div class="field">
+        <label for="rate">Expected funding rate</label>
+        <span class="hint">The share of soft commitments you expect to actually be wired.</span>
+        <div class="input-box"><input id="rate" type="text" inputmode="decimal" autocomplete="off"><span>%</span></div>
+        <input id="rate-slider" type="range" min="0" max="100" step="1" aria-label="Expected funding rate slider">
+        <div class="error" id="rate-err" role="alert"></div>
+      </div>
+
+      <div class="field">
+        <label for="costs">Estimated SPV costs</label>
+        <span class="hint">Legal, admin and setup fees paid out of the money raised.</span>
+        <div class="input-box"><span>£</span><input id="costs" type="text" inputmode="decimal" autocomplete="off"></div>
+        <div class="error" id="costs-err" role="alert"></div>
+      </div>
+
+      <div class="field">
+        <label for="overrun">SPV cost overrun</label>
+        <span class="hint">How much higher costs could run than estimated. Leave at 0% for no overrun.</span>
+        <div class="input-box"><input id="overrun" type="text" inputmode="decimal" autocomplete="off"><span>%</span></div>
+        <div class="cost-summary" id="cost-summary"></div>
+        <div class="error" id="overrun-err" role="alert"></div>
+      </div>
+
+      <button class="reset" id="reset" type="button">Reset to default values</button>
+    </section>
+
+    <div class="stack">
+    <section class="panel" aria-labelledby="results-title" aria-live="polite">
+      <h2 id="results-title">Expected outcome</h2>
+
+      <div class="key-figure">
+        <span class="key-label" id="gap-label">Base case funding surplus / shortfall</span>
+        <span class="key-amount"><span id="r-gap">–</span></span>
+      </div>
+
+      <div class="verdict" id="verdict"><strong id="verdict-title"></strong><p id="verdict-text"></p></div>
+
+      <div class="bars" aria-hidden="true">
+        <div class="bar-row"><span class="name">Soft commitments</span><div class="bar-track"><div class="bar-fill commit" id="bar-commit"></div></div></div>
+        <div class="bar-row"><span class="name">Expected funded</span><div class="bar-track"><div class="bar-fill funded" id="bar-funded"></div></div></div>
+        <div class="bar-row"><span class="name">Net after costs</span><div class="bar-track"><div class="bar-fill net" id="bar-net"></div></div></div>
+        <div class="target-line" id="target-line"><span class="target-tag">Target</span></div>
+      </div>
+
+      <details class="calc">
+        <summary><span class="closed">Show calculation</span><span class="opened">Hide calculation</span></summary>
+        <dl class="results">
+          <div class="result">
+            <dt>Expected funded capital</dt>
+            <dd id="r-funded">–</dd>
+            <span class="how">Soft commitments × funding rate <code id="h-funded"></code></span>
+          </div>
+          <div class="result">
+            <dt>Additional cost from overrun</dt>
+            <dd id="r-extra">–</dd>
+            <span class="how">Estimated SPV costs × overrun <code id="h-extra"></code></span>
+          </div>
+          <div class="result">
+            <dt>Revised SPV costs</dt>
+            <dd id="r-spv">–</dd>
+            <span class="how">Estimated SPV costs × (1 + overrun) <code id="h-spv"></code></span>
+          </div>
+          <div class="result">
+            <dt>Net investable capital</dt>
+            <dd id="r-net">–</dd>
+            <span class="how">Expected funded capital − revised SPV costs <code id="h-net"></code></span>
+          </div>
+          <div class="result">
+            <dt>Surplus or shortfall</dt>
+            <span class="how">Net investable capital − target <code id="h-gap"></code></span>
+          </div>
+          <div class="result">
+            <dt>Minimum funding rate needed</dt>
+            <dd id="r-min">–</dd>
+            <span class="how">(Target + revised SPV costs) ÷ soft commitments <code id="h-min"></code></span>
+          </div>
+        </dl>
+      </details>
+    </section>
+
+    <section class="panel" aria-labelledby="stress-title" aria-live="polite">
+      <h2 id="stress-title">What if your largest investor withdraws?</h2>
+      <p class="card-note">Your expected funding rate still applies to everyone else.</p>
+
+      <div class="key-figure">
+        <span class="key-label" id="s-gap-label">Funding surplus or shortfall</span>
+        <span class="key-amount"><span id="s-gap">–</span></span>
+      </div>
+
+      <div class="verdict" id="s-verdict"><strong id="s-verdict-title"></strong><p id="s-verdict-text"></p></div>
+
+      <details class="calc">
+        <summary><span class="closed">Show calculation</span><span class="opened">Hide calculation</span></summary>
+        <dl class="results">
+          <div class="result">
+            <dt>Net capital without largest investor</dt>
+            <dd id="s-net">–</dd>
+            <span class="how">(Soft commitments − largest commitment) × funding rate − revised SPV costs <code id="sh-net"></code></span>
+          </div>
+          <div class="result">
+            <dt>Surplus or shortfall</dt>
+            <span class="how">Net capital − target <code id="sh-gap"></code></span>
+          </div>
+        </dl>
+      </details>
+    </section>
+
+    <section class="panel" aria-labelledby="buffer-title" aria-live="polite">
+      <h2 id="buffer-title">Funding buffer</h2>
+      <p class="card-note">New commitments are assumed to fund at your expected rate.</p>
+
+      <div class="key-figure">
+        <span class="key-label">Additional soft commitments needed</span>
+        <span class="buffer-amount" id="b-amount">–</span>
+        <span class="key-sub" id="b-sub"></span>
+      </div>
+
+      <details class="calc">
+        <summary><span class="closed">Show calculation</span><span class="opened">Hide calculation</span></summary>
+        <dl class="results">
+          <div class="result">
+            <dt>Shortfall to cover</dt>
+            <dd id="b-short">–</dd>
+            <span class="how">max(0, target − stressed net capital) <code id="bh-short"></code></span>
+          </div>
+          <div class="result">
+            <dt>Commitments needed, rounded up</dt>
+            <dd id="b-needed">–</dd>
+            <span class="how">Shortfall ÷ funding rate <code id="bh-needed"></code></span>
+          </div>
+        </dl>
+      </details>
+    </section>
+    </div>
+  </div>
+
+  <section class="cta" aria-labelledby="cta-title">
+    <div class="cta-text">
+      <h2 id="cta-title">Planning your next SPV?</h2>
+      <p>Explore how Odin supports syndicate setup and ongoing administration.</p>
+    </div>
+    <div class="cta-action">
+      <a class="cta-link" href="https://www.joinodin.com/" target="_blank" rel="noopener noreferrer">Explore Odin ↗<span class="visually-hidden"> (opens in a new tab)</span></a>
+      <p class="cta-disclaimer">Independent student prototype. Not affiliated with or endorsed by Odin.</p>
+    </div>
+  </section>
+
+  <footer>
+    Everything is calculated in your browser. Nothing you type is saved, sent or stored, and the page asks for no personal details. This is a planning prototype, not investment advice.
+  </footer>
+</div>
+
+<script>
+(function () {
+  const DEFAULTS = { target: 250000, commitments: 300000, largest: 40000, rate: 85, costs: 5000, overrun: 0 };
+
+  const gbp = new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP", maximumFractionDigits: 0 });
+  const num = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 2 });
+  const pct = (v) => (Math.round(v * 10) / 10).toFixed(1) + "%";
+  // \u2060 (word joiner) stops a line break between the sign and the £ on narrow screens
+  const money = (v) => (Math.round(v) < 0 ? "−\u2060" : "") + gbp.format(Math.abs(Math.round(v)));
+  const signedMoney = (v) => (v > 0 ? "+\u2060" : v < 0 ? "−\u2060" : "") + gbp.format(Math.abs(Math.round(v)));
+
+  const el = (id) => document.getElementById(id);
+  const fields = ["target", "commitments", "largest", "rate", "costs", "overrun"];
+  const slider = el("rate-slider");
+
+  // Accepts "250000", "250,000", "£250,000" or "85%"
+  function parse(raw) {
+    const cleaned = String(raw).replace(/[£,%\s]/g, "");
+    if (cleaned === "") return { ok: false, msg: "Enter a number." };
+    const v = Number(cleaned);
+    if (!Number.isFinite(v)) return { ok: false, msg: "Use digits only, for example 250000." };
+    if (v < 0) return { ok: false, msg: "This can’t be negative." };
+    return { ok: true, value: v };
+  }
+
+  // Returns the valid values only; invalid fields are left out and show an error
+  function readInputs() {
+    const values = {};
+    fields.forEach((f) => {
+      const res = parse(el(f).value);
+      let msg = res.ok ? "" : res.msg;
+      if (res.ok && f === "rate" && res.value > 100) msg = "A funding rate can’t be above 100%.";
+      el(f + "-err").textContent = msg;
+      if (!msg) values[f] = res.value;
+    });
+    if ("largest" in values && "commitments" in values && values.largest > values.commitments) {
+      el("largest-err").textContent = "This can’t be more than total soft commitments.";
+      delete values.largest;
+    }
+    // Revised SPV costs = estimated costs × (1 + overrun %), used by every scenario
+    if ("costs" in values && "overrun" in values) {
+      values.extra = values.costs * (values.overrun / 100);
+      values.spv = values.costs + values.extra;
+    }
+    return values;
+  }
+
+  const has = (v, keys) => keys.every((k) => k in v);
+
+  function setVerdict(kind, title, text, prefix = "") {
+    const v = el(prefix + "verdict");
+    v.className = "verdict " + kind;
+    el(prefix + "verdict-title").textContent = title;
+    el(prefix + "verdict-text").textContent = text;
+  }
+
+  function calculate() {
+    const v = readInputs();
+    showCosts(v);
+    stressTest(v);
+    if (!has(v, ["target", "commitments", "rate", "spv"])) {
+      setVerdict("bad", "Check your inputs", "Fix the highlighted field to see results.");
+      ["r-funded", "r-net", "r-gap", "r-min"].forEach((id) => (el(id).textContent = "–"));
+      ["h-funded", "h-net", "h-gap", "h-min"].forEach((id) => (el(id).textContent = ""));
+      el("r-gap").className = "";
+      el("gap-label").textContent = "Base case funding surplus / shortfall";
+      ["bar-commit", "bar-funded", "bar-net"].forEach((id) => (el(id).style.width = "0%"));
+      el("target-line").style.display = "none";
+      return;
+    }
+    el("target-line").style.display = "";
+
+    const rate = v.rate / 100;
+    const funded = v.commitments * rate;               // Expected funded capital
+    const net = funded - v.spv;                       // Net investable capital
+    const gap = net - v.target;                         // Surplus (+) or shortfall (−)
+    const needed = v.target + v.spv;                  // Cash that must arrive
+    const minRate = v.commitments > 0 ? needed / v.commitments : null; // Break-even rate
+
+    el("r-funded").textContent = money(funded);
+    el("h-funded").textContent = `${money(v.commitments)} × ${num.format(v.rate)}%`;
+
+    el("r-net").textContent = money(net);
+    el("h-net").textContent = `${money(funded)} − ${money(v.spv)}`;
+
+    const onTarget = Math.abs(gap) < 0.5;
+    el("r-gap").textContent = onTarget ? money(0) : signedMoney(gap);
+    el("r-gap").className = onTarget ? "" : gap > 0 ? "pos" : "neg";
+    el("gap-label").textContent = onTarget ? "Base case funding surplus / shortfall" : gap > 0 ? "Base case funding surplus" : "Base case funding shortfall";
+    el("h-gap").textContent = `${money(net)} − ${money(v.target)}`;
+
+    if (minRate === null) {
+      el("r-min").textContent = "Not available";
+      el("h-min").textContent = "add soft commitments first";
+    } else {
+      el("r-min").textContent = pct(minRate * 100);
+      el("h-min").textContent = `${money(needed)} ÷ ${money(v.commitments)}`;
+    }
+
+    // Verdict
+    if (minRate === null) {
+      setVerdict("bad", "No commitments yet", "Add soft commitments to see whether the round can close.");
+    } else if (minRate > 1) {
+      setVerdict("bad", "Not reachable with current commitments",
+        `Even if every investor funds, you’d be ${money(needed - v.commitments)} short. You need more soft commitments.`);
+    } else if (onTarget) {
+      setVerdict("even", "Exactly on target, with no buffer",
+        `Every drop below ${pct(minRate * 100)} funding leaves the round short. Consider building a cushion.`);
+    } else if (gap > 0) {
+      setVerdict("good", "Funding target met",
+        `Based on your selected assumptions. Funding could fall to ${pct(minRate * 100)} and you’d still meet the target.`);
+    } else {
+      setVerdict("bad", "Likely to fall short",
+        `You need a ${pct(minRate * 100)} funding rate but expect ${pct(v.rate)}. More commitments or lower costs would close the gap.`);
+    }
+
+    // Bars: scale everything to the biggest figure shown
+    const scale = Math.max(v.commitments, funded, v.target, 1);
+    const w = (x) => Math.max(0, Math.min(100, (x / scale) * 100)) + "%";
+    el("bar-commit").style.width = w(v.commitments);
+    el("bar-funded").style.width = w(funded);
+    el("bar-net").style.width = w(net);
+    positionTarget(v.target / scale);
+  }
+
+  function showCosts(v) {
+    const summary = el("cost-summary");
+    if (!("spv" in v)) {
+      summary.textContent = "";
+      ["r-extra", "r-spv"].forEach((id) => (el(id).textContent = "–"));
+      ["h-extra", "h-spv"].forEach((id) => (el(id).textContent = ""));
+      el("r-extra").className = "";
+      return;
+    }
+    const extra = Math.round(v.extra);
+    summary.innerHTML = extra > 0
+      ? `Revised SPV costs: <strong>${money(v.spv)}</strong>, which is <span class="extra">${money(v.extra)} more</span> than estimated.`
+      : `Revised SPV costs: <strong>${money(v.spv)}</strong>, with no additional cost.`;
+    el("r-extra").textContent = extra > 0 ? "+" + money(v.extra) : money(0);
+    el("r-extra").className = extra > 0 ? "neg" : "";
+    el("h-extra").textContent = `${money(v.costs)} × ${num.format(v.overrun)}%`;
+    el("r-spv").textContent = money(v.spv);
+    el("h-spv").textContent = `${money(v.costs)} × (1 + ${num.format(v.overrun)}%)`;
+  }
+
+  // Stress test: largest investor withdraws; expected funding rate applies to the remaining investors
+  function stressTest(v) {
+    if (!has(v, ["target", "commitments", "largest", "rate", "spv"])) {
+      setVerdict("bad", "Check your inputs", "Fix the highlighted field to run the stress test.", "s-");
+      el("s-net").textContent = "–";
+      el("s-gap").textContent = "–";
+      el("s-gap").className = "";
+      el("s-gap-label").textContent = "Funding surplus or shortfall";
+      el("sh-net").textContent = "";
+      el("sh-gap").textContent = "";
+      fundingBuffer(null);
+      return;
+    }
+
+    const remaining = v.commitments - v.largest;
+    const net = remaining * (v.rate / 100) - v.spv;
+    const gap = net - v.target;
+    const even = Math.abs(gap) < 0.5;
+    fundingBuffer(v, net);
+
+    el("s-net").textContent = money(net);
+    el("sh-net").textContent = `(${money(v.commitments)} − ${money(v.largest)}) × ${num.format(v.rate)}% − ${money(v.spv)}`;
+    el("s-gap").textContent = even ? money(0) : signedMoney(gap);
+    el("s-gap").className = even ? "" : gap > 0 ? "pos" : "neg";
+    el("s-gap-label").textContent = even ? "Funding surplus or shortfall" : gap > 0 ? "Funding surplus" : "Funding shortfall";
+    el("sh-gap").textContent = `${money(net)} − ${money(v.target)}`;
+
+    if (even) {
+      setVerdict("even", "Target just covered",
+        "The remaining investors exactly cover the target, with nothing to spare.", "s-");
+    } else if (gap > 0) {
+      setVerdict("good", "Target still covered",
+        "The remaining investors would still cover the target.", "s-");
+    } else {
+      setVerdict("bad", "Target not covered",
+        "The remaining investors wouldn’t cover the target. The funding buffer shows how much more to raise.", "s-");
+    }
+  }
+
+  // Funding buffer: extra soft commitments needed to close the stressed shortfall
+  function fundingBuffer(v, stressedNet) {
+    const amount = el("b-amount"), sub = el("b-sub");
+    if (!v) {
+      amount.textContent = "–"; amount.className = "buffer-amount";
+      sub.textContent = "Fix the highlighted field to see the buffer.";
+      ["b-short", "b-needed", "bh-short", "bh-needed"].forEach((id) => (el(id).textContent = id.startsWith("bh") ? "" : "–"));
+      return;
+    }
+
+    let shortfall = Math.max(0, v.target - stressedNet);
+    if (shortfall < 0.5) shortfall = 0;            // treat rounding noise as covered
+    const rate = v.rate / 100;
+
+    el("b-short").textContent = money(shortfall);
+    const netText = Math.round(stressedNet) < 0 ? `(${money(stressedNet)})` : money(stressedNet);
+    el("bh-short").textContent = `max(0, ${money(v.target)} − ${netText})`;
+
+    if (shortfall === 0) {
+      amount.textContent = money(0);
+      amount.className = "buffer-amount pos";
+      sub.textContent = "The target is covered even if your largest investor withdraws.";
+      el("b-needed").textContent = money(0);
+      el("bh-needed").textContent = "no shortfall to cover";
+    } else if (rate === 0) {
+      amount.textContent = "Not possible";
+      amount.className = "buffer-amount neg";
+      sub.textContent = "At a 0% funding rate, new commitments wouldn’t turn into any cash.";
+      el("b-needed").textContent = "Not possible";
+      el("bh-needed").textContent = `${money(shortfall)} ÷ 0% can’t be calculated`;
+    } else {
+      // Round up so the raise is never short. The inner rounding strips floating-point
+      // noise first (e.g. 34000 / 0.85 = 40000.000000000004 would otherwise become £40,001).
+      const needed = Math.ceil(Math.round((shortfall / rate) * 1e6) / 1e6);
+      amount.textContent = money(needed);
+      amount.className = "buffer-amount";
+      sub.textContent = `Enough to cover the ${money(shortfall)} stressed shortfall at a ${pct(v.rate)} funding rate.`;
+      el("b-needed").textContent = money(needed);
+      el("bh-needed").textContent = `${money(shortfall)} ÷ ${num.format(v.rate)}%`;
+    }
+  }
+
+  function positionTarget(fraction) {
+    const track = document.querySelector(".bar-track");
+    const bars = document.querySelector(".bars");
+    const line = el("target-line");
+    const tRect = track.getBoundingClientRect();
+    const bRect = bars.getBoundingClientRect();
+    const x = tRect.left - bRect.left + tRect.width * Math.min(1, fraction);
+    line.style.left = x + "px";
+    // Keep the "Target" tag inside the chart when the line sits near either edge
+    const tag = line.querySelector(".target-tag");
+    tag.style.transform = fraction < 0.12 ? "translateX(-4px)" : fraction > 0.88 ? "translateX(calc(-100% + 4px))" : "translateX(-50%)";
+  }
+
+  function formatField(f) {
+    const res = parse(el(f).value);
+    if (!res.ok) return;
+    el(f).value = f === "rate" ? num.format(res.value) : num.format(res.value);
+  }
+
+  function loadDefaults() {
+    fields.forEach((f) => (el(f).value = num.format(DEFAULTS[f])));
+    slider.value = DEFAULTS.rate;
+    calculate();
+  }
+
+  fields.forEach((f) => {
+    el(f).addEventListener("input", () => {
+      if (f === "rate") {
+        const res = parse(el("rate").value);
+        if (res.ok && res.value <= 100) slider.value = res.value;
+      }
+      calculate();
+    });
+    el(f).addEventListener("blur", () => formatField(f));
+  });
+
+  slider.addEventListener("input", () => {
+    el("rate").value = slider.value;
+    calculate();
+  });
+
+  el("reset").addEventListener("click", loadDefaults);
+  window.addEventListener("resize", calculate);
+
+  loadDefaults();
+})();
+</script>
+</body>
+</html>
