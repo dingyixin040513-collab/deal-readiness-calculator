@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Deal Readiness Calculator</title>
-<meta name="claude:search" content="An interactive calculator for angel syndicate leads that checks whether soft commitments will cover a target investment after expected investor drop-outs and SPV costs. You enter the target, commitments, funding rate, largest commitment, costs and cost overrun, and see a base-case surplus or shortfall, a largest-investor withdrawal stress test and a funding buffer. Clean two-column layout with sticky inputs, a bar chart and expandable calculations. Also known as an SPV funding or deal readiness calculator.">
+<meta name="claude:search" content="An interactive calculator for angel syndicate leads that checks whether soft commitments will cover a target investment after expected investor drop-outs and SPV costs. You enter the target, commitments, funding rate, largest commitment, costs and cost overrun, and see a base-case surplus or shortfall, a largest-investor withdrawal stress test and a funding buffer. Clean two-column layout with sticky inputs, a bar chart and expandable calculations. Includes a short plain-language explainer of SPVs, syndicates and soft commitments. Also known as an SPV funding or deal readiness calculator.">
 <style>
   :root {
     --bg: #F3F5F7;
@@ -95,6 +95,27 @@
     letter-spacing: -0.01em;
   }
   header p { margin: 0; color: var(--muted); }
+
+  /* Collapsed SPV explainer under the introduction */
+  .explainer { margin-top: 14px; }
+  .explainer summary {
+    display: inline-flex; align-items: center; gap: 8px; cursor: pointer; list-style: none;
+    padding: 4px 0; font-size: 0.95rem; font-weight: 600; color: var(--funded);
+  }
+  .explainer summary::-webkit-details-marker { display: none; }
+  .explainer summary::before {
+    content: ""; width: 7px; height: 7px; flex: none;
+    border-right: 2px solid currentColor; border-bottom: 2px solid currentColor;
+    transform: rotate(-45deg); transition: transform 0.15s ease;
+  }
+  .explainer[open] summary::before { transform: rotate(45deg); }
+  .explainer summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; border-radius: 3px; }
+  header .explainer p {
+    margin: 8px 0 0; padding: 12px 16px; color: var(--ink); font-size: 0.92rem;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 8px;
+  }
+  .inputs-intro { margin: -8px 0 20px; color: var(--muted); font-size: 0.9rem; }
+  @media (prefers-reduced-motion: reduce) { .explainer summary::before { transition: none; } }
   h2 { font-size: 1.05rem; font-weight: 600; margin: 0 0 16px; }
 
   .grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 20px; align-items: start; }
@@ -266,12 +287,17 @@
 <div class="wrap">
   <header>
     <h1>Deal Readiness Calculator</h1>
-    <p>Check whether your soft commitments are likely to turn into enough investable capital to close the round, after some investors drop out and the SPV takes its costs.</p>
+    <p>For people organising a group investment in a startup. Estimate whether investor payments will cover your investment target and SPV costs, and how much more you may need if your largest investor withdraws.</p>
+    <details class="explainer">
+      <summary>New to SPVs?</summary>
+      <p>An SPV (special purpose vehicle) is a separate legal entity that can pool money from several investors to invest in a company. A syndicate is the group investing together. Soft commitments are amounts investors have indicated they intend to invest, before payment.</p>
+    </details>
   </header>
 
   <div class="grid">
     <section class="panel inputs" aria-labelledby="inputs-title">
       <h2 id="inputs-title">Deal inputs</h2>
+      <p class="inputs-intro">Start with the example figures below. Change the expected funding rate or largest investor commitment to see how the results change.</p>
 
       <div class="field">
         <label for="target">Target investment amount</label>
@@ -296,7 +322,7 @@
 
       <div class="field">
         <label for="rate">Expected funding rate</label>
-        <span class="hint">The share of soft commitments you expect to actually be wired.</span>
+        <span class="hint">The percentage of the total committed amount you expect to receive. For example, 85% means receiving £85 for every £100 committed. This is a scenario assumption you choose.</span>
         <div class="input-box"><input id="rate" type="text" inputmode="decimal" autocomplete="off"><span>%</span></div>
         <input id="rate-slider" type="range" min="0" max="100" step="1" aria-label="Expected funding rate slider">
         <div class="error" id="rate-err" role="alert"></div>
